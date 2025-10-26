@@ -50,165 +50,73 @@ The scientific problem arises from the fundamental requirements of modern deep l
 
 Visual texture synthesis learns to generate new samples from a particular image by inferring its generation process from examples. The generated textures should be indistinguishable from real data from the human experts' point of view. If experts cannot distinguish between an original texture and a synthesized one, the synthesis process is considered successful~\cite{Gatys2015}. This work innovates by combining VAEs to generate salt and rock shapes with a context-oriented texture synthesis process, which handles non-stationary textures of salt bodies, conventional rocks, and their boundaries. 
 
-The remainder of this paper is organized as follows. Section~\ref{sec:related} reviews the related work in seismic image synthesis and generative models. Section~\ref{sec:methodology} presents the proposed methodology, detailing the VAE architecture for context generation, the context-oriented texture synthesis approach, and the complete synthesis pipeline. Section~\ref{sec:results} discusses the experimental setup, dataset description, evaluation measures, and presents both qualitative and quantitative results, including a comprehensive comparison with state-of-the-art methods. Section~\ref{sec:ablation} presents an ablation study analyzing the contribution of each component of the proposed methodology. Finally, Section~\ref{sec:conclusion} concludes the paper with a discussion of practical applications and suggests directions for future work.
+The remainder of this paper is organized as follows. Section~\ref{sec:related} reviews the related work in seismic image synthesis and generative models. Section~\ref{sec:methodology} presents the proposed methodology, detailing the VAE architecture for context generation, the context-oriented texture synthesis approach, and the complete synthesis methodology. Section~\ref{sec:results} discusses the experimental setup, dataset description, evaluation measures, and presents both qualitative and quantitative results, including a comprehensive comparison with state-of-the-art methods. Finally, Section~\ref{sec:conclusion} concludes the paper with a discussion of practical applications and suggests directions for future work.
 
 \section{Related Work}
 \label{sec:related}
 
-\IEEEPARstart{O}{ver} the past decades, a broad spectrum of algorithms has been proposed to address the challenges in seismic image synthesis. In the early days, before the rise of neural networks, researchers relied on traditional methods like model-based approaches and basic texture synthesis techniques. These methods worked reasonably well for simple tasks but often struggled with complex geological features and non-uniform textures commonly found in seismic data. The primary limitation of these early techniques was their inability to handle non-stationary textures, which are textures that change across different regions of an image~\cite{Zhou2018}.
+\IEEEPARstart{O}{ver} the past decades, a broad spectrum of algorithms has been proposed to address the challenges in seismic image synthesis. Traditional methods relied on model-based approaches and basic texture synthesis techniques, but often struggled with complex geological features and non-uniform textures. The primary limitation was their inability to handle non-stationary textures~\cite{Zhou2018}. The adoption of deep learning techniques, particularly CNNs, significantly advanced the field, enabling more accurate and realistic seismic images~\cite{Zeng2019,Powers2011}. However, these methods require large, annotated datasets for training, which remain difficult to obtain in seismic imaging~\cite{Wang2021}.
 
-In recent years, the adoption of deep learning techniques has significantly advanced the field of seismic image synthesis~\cite{Zeng2019}. The introduction of neural networks around 2010 marked a major turning point. Convolutional Neural Networks (CNNs), in particular, brought a new level of sophistication to seismic image synthesis. CNNs excel at extracting detailed features from images, such as horizontal and vertical lines, and can even complete entire objects within an image. This capability allowed for more accurate and realistic seismic images, enabling better interpretation of subsurface structures~\cite{Powers2011}. 
+More recently, R. S. Ferreira \emph{et al.}~\cite{Ferreira2020} proposed generating synthetic seismic images using expert evaluation and distance measures between synthetic and real images. Henriques \emph{et al.}~\cite{Henriques2021} developed a data augmentation method based on two generative models for semantic segmentation of salt bodies, though with indirect evaluation through segmentation performance improvements. Choi \emph{et al.}~\cite{Choi2025} employed diffusion models for fault detection, demonstrating that conditional models incorporating geological context can generate realistic and geologically plausible synthetic images that enhance fault detection algorithms.
 
-However, the success of CNNs came with a significant challenge: these learning structures require large, annotated datasets for training. In seismic imaging, such datasets tend to be unavailable or difficult to produce. Therefore, researchers have explored various alternatives, including data augmentation with synthetic data and transfer learning. Despite these efforts, the issue of limited training data remains a hurdle in the widespread application of CNNs to seismic image synthesis~\cite{Wang2021}.
-
-More recently, in 2020, R. S. Ferreira \emph{et al.}~\cite{Ferreira2020} proposed similar work for generating synthetic seismic images. In addition to using expert evaluation, they also evaluated their results using measures that estimate the distance between synthetic and real images. The article addresses the generation of synthetic seismic images of various geological fields, including geological faults and salt domes. In this sense, we compare our results using the same measures and methodologies, evaluating the realism of synthetic seismic images when contrasted with real images.
-
-Similarly, Henriques \emph{et al.}~\cite{Henriques2021} proposed a very similar data augmentation method based on training two generative models to augment the number of samples in a seismic image dataset for the semantic segmentation of salt bodies. However, they perform an indirect evaluation of results, based on the improvement in the performance of segmentation methods based on convolutional neural networks, which could be difficult to use as a direct comparison of results with our proposed method and a different database.
-
-Choi \emph{et al.}~\cite{Choi2025} address the scarcity of labeled seismic data for training deep learning models by employing advanced generative techniques. They propose a method for generating synthetic seismic images using diffusion models, a class of generative models proficient in various image synthesis tasks. While the primary focus is on generating data for fault detection, their conditional diffusion model incorporates geological context, ensuring the synthetic images are not only realistic but also geologically plausible. The study demonstrates that diffusion models can effectively capture the complex patterns and textures in seismic data, yielding high-quality synthetic images. The results confirm that these synthetic images enhance the training of fault detection algorithms, leading to improved performance in identifying subsurface structures.
-
-In summary, while there has been significant progress in the field of seismic image synthesis, challenges remain in terms of data availability, evaluation methodologies, and the need for more robust generative models. Our work aims to address these challenges by leveraging VAEs and advanced texture synthesis techniques to produce high-quality synthetic seismic images.
+In summary, while significant progress has been made in seismic image synthesis, challenges remain in data availability, evaluation methodologies, and robust generative models. Our work addresses these challenges by leveraging VAEs and advanced texture synthesis techniques to produce high-quality synthetic seismic images.
 
 \section{Proposed Methodology}
 \label{sec:methodology}
 
 \subsection{Overview of the Approach}
 
-\IEEEPARstart{T}{he} Context-Oriented Seismic Image Synthesis methodology combines a deep learning model based on a VAE with a texture synthesis algorithm. It generates seismic image samples for data augmentation within a specific context mask. The proposed approach consists of two main stages: (1) context generation using a VAE that generates salt body masks corresponding to a given salt geometry, and (2) texture synthesis using a nonparametric algorithm that creates realistic seismic images based on the generated masks. The proposed method focuses on context zones and on the characteristics of seismic images with salt domes, ensuring that the synthetic samples preserve the structural and textural properties of real seismic data. Figure~\ref{fig:synthesis_pipeline} illustrates the complete synthesis pipeline, showing how the VAE-generated masks are combined with context-oriented texture synthesis to produce realistic synthetic seismic images.
+\IEEEPARstart{T}{he} Context-Oriented Seismic Image Synthesis methodology combines a deep learning model based on a VAE with a texture synthesis algorithm. It generates seismic image samples for data augmentation within a specific context mask. The proposed approach consists of two main stages: (1) context generation using a VAE that generates salt body masks corresponding to a given salt geometry, and (2) texture synthesis using a nonparametric algorithm that creates realistic seismic images based on the generated masks. The proposed method focuses on context zones and on the characteristics of seismic images with salt domes, ensuring that the synthetic samples preserve the structural and textural properties of real seismic data. Figure~\ref{fig:synthesis_pipeline} illustrates the complete synthesis methodology, showing how the VAE-generated masks are combined with context-oriented texture synthesis to produce realistic synthetic seismic images.
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre1.png}
-    \caption{Complete pipeline of the proposed context-oriented seismic image synthesis methodology, showing the integration of VAE-based mask generation and context-aware texture synthesis.}
+    \includegraphics[width=\columnwidth]{images/terre1.png}
+    \caption{Complete methodology of the proposed context-oriented seismic image synthesis methodology, showing the integration of VAE-based mask generation and context-aware texture synthesis.}
     \label{fig:synthesis_pipeline}
 \end{figure}
 
 \subsection{Context Generation Using a Variational Autoencoder}
 
-The proposed data augmentation scheme detects and generates new rock geometries with a VAE, as shown in Fig.~\ref{fig:vae1}.  
+The proposed data augmentation scheme detects and generates new rock geometries with a VAE, as shown in Fig.~\ref{fig:vae1}. VAEs are deep generative models that learn to encode data into a lower-dimensional latent space and then decode it back to the original space~\cite{Kingma2014}. VAEs are particularly suitable for generating new samples that follow the same distribution as the training data, making them ideal for data augmentation tasks in seismic imaging.
+
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre2.png}
+    \includegraphics[width=\columnwidth]{images/terre2.png}
     \caption{Samples of generated structural salt masks. The Variational Autoencoder learns the distribution and reproduce new structural masks.}
     \label{fig:vae1}
 \end{figure}
 
-VAEs are deep generative models that learn to encode data into a lower-dimensional latent space and then decode it back to the original space~\cite{Kingma2014}. VAEs are particularly suitable for generating new samples that follow the same distribution as the training data, making them ideal for data augmentation tasks in seismic imaging.
-
 Fig.~\ref{fig:vae1} illustrates a dataset of seismic images used to generate new salt masks. The natural intersection between two different rocks are their boundaries, and in the case of salt rock this boundary is usually apparent, as Fig.~\ref{fig:edge1} shows. During the VAE training process, we use only salt masks with a considerable amount of salt, varying from 10 to 90 percent of the total area.
+
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre3.png}
+    \includegraphics[width=\columnwidth]{images/terre3.png}
     \caption{Sample of the boundaries identification between salt and other sediments represented in a dilated edge segment.}
     \label{fig:edge1}
 \end{figure}
 
-We use the generated masks as contexts for the texture synthesis process. Once we know the boundaries of a salt body, we expect the interior region to be salt. The VAE model we use in this work employs a simple feedforward network for the encoder and decoder. The encoder contains four stacked dense layers, and the decoder contains five stacked dense layers. During inference, we sample the latent variables $z$ from the prior distribution $\pi(z)$, and then decode $z$ with the VAE's decoder to generate the salt mask with the inferred distribution.
+We use the generated masks as contexts for the texture synthesis process. The VAE model employs a simple feedforward network for the encoder and decoder. The encoder contains four stacked dense layers, and the decoder contains five stacked dense layers. During inference, we sample the latent variables $z$ from the prior distribution $\pi(z)$, and then decode $z$ with the VAE's decoder to generate the salt mask with the inferred distribution.
 
-The main task of VAEs is to model the underlying probability distribution of a data set $\bm{x} = \{x^{(1)}, x^{(2)}, \ldots, x^{(N)}\}$, where each $x^{(i)}$ represents an individual sample. The model introduces a latent variable $\bm{z}$ (a lower-dimensional representation) and parameters $\theta$ to maximize the marginal likelihood $p_\theta(x)$, where $x$ is the observed data:
+The main task of VAEs is to model the underlying probability distribution of a data set $\bm{x} = \{x^{(1)}, x^{(2)}, \ldots, x^{(N)}\}$, where each $x^{(i)}$ represents an individual sample. The model introduces a latent variable $\bm{z}$ (a lower-dimensional representation) and parameters $\theta$ to maximize the marginal likelihood $p_\theta(x)$:
 
 \begin{equation}
 p_\theta(x) = \int p_\theta(x | z) p(z) \, dz
 \end{equation}
 where $p_\theta(x | z)$ is the likelihood of $x$ given $z$, and $p(z)$ is the prior distribution over the latent variables.
 
-The key VAE components are the following:
-
-\subsubsection{Encoder (Recognition Model)}
-Maps an input $x$ to a latent variable $z$, and approximates the posterior distribution $q_\phi(z | x)$ (parameterized by $\phi$) assuming it is Gaussian:
-
-\begin{equation}
-q_\phi(z | x) = \mathcal{N}(z; \mu_\phi(x), \Sigma_\phi(x))
-\end{equation}
-where $\mu_\phi(x)$ and $\Sigma_\phi(x)$ are the mean and covariance of the posterior distribution $q_\phi(z | x)$, which are outputs of the encoder network.
-
-\subsubsection{Decoder (Generative Model)}
-Reconstructs the data from the latent variable $z$, modeling the likelihood $p_\theta(x | z)$ (parameterized by $\theta$) assuming it as Gaussian:
-
-\begin{equation}
-p_\theta(x | z) = \mathcal{N}(x; \mu_\theta(z), \Sigma_\theta(z))
-\end{equation}
-
-where $\mu_\theta(z)$ and $\Sigma_\theta(z)$ are the mean and covariance of the likelihood distribution, which are outputs of the decoder network.
-
-\subsubsection{Latent Variables Priors}
-Usually assumed as a standard normal distribution:
-
-\begin{equation}
-p(z) = \mathcal{N}(z; 0, \mathrm{I})
-\end{equation}
-
-where $\mathrm{I}$ is the identity matrix.
-
-\subsubsection{Variational Inference}
-Since the exact posterior $p(z | x)$ is intractable, VAEs use variational inference to approximate it by optimizing the evidence lower bound (ELBO), where $\text{KL}(\cdot \parallel \cdot)$ denotes the Kullback-Leibler divergence:
+VAEs use variational inference to approximate the intractable posterior $p(z | x)$ by optimizing the evidence lower bound (ELBO):
 
 \begin{equation}
 \log p_\theta(x) \geq \mathbb{E}_{q_\phi(z | x)} \left[ \log p_\theta(x | z) \right] - \text{KL}(q_\phi(z | x) \parallel p(z)),
 \end{equation}
-and the ELBO has two important components: reconstruction loss and Kullback-Leibler (KL) divergence loss, which are detailed next. The reconstruction loss is the expected log-likelihood of the data, which encourages accurate sample reconstruction:
-
-\begin{equation}
-\mathbb{E}_{q_\phi(z | x)} \left[ \log p_\theta(x | z) \right]
-\end{equation}
-and the KL divergence loss is the Kullback-Leibler divergence between the approximate posterior and the prior, which acts as a regularizer. For Gaussian distributions, this can be computed in closed form as:
-
-\begin{equation}
-\begin{aligned}
-\text{KL}(q_\phi(z | x) \parallel p(z))
-=  \\
-\frac{1}{2} \sum_{i=1}^{d} \left( \mu_\phi(x)_i^2 + \Sigma_\phi(x)_{ii} - \log \Sigma_\phi(x)_{ii} - 1 \right)
-\end{aligned}
-\end{equation}
-
-where $d$ is the dimensionality of the latent space, and $\mu_\phi(x)_i$ and $\Sigma_\phi(x)_{ii}$ denote the $i$-th component of the mean vector and the $i$-th diagonal element of the covariance matrix, respectively.
-
-To enable gradient-based optimization, we use the reparameterization trick. Instead of sampling $z \sim q_\phi(z | x)$ directly, we express $z$ as:
+where $\text{KL}(\cdot \parallel \cdot)$ denotes the Kullback-Leibler divergence. To enable gradient-based optimization, we use the reparameterization trick, expressing $z$ as:
 
 \begin{equation}
 z = \mu_\phi(x) + \Sigma_\phi(x)^{1/2} \odot \epsilon, \quad \epsilon \sim \mathcal{N}(0, \mathrm{I})
 \end{equation}
-where $\epsilon$ is an auxiliary random variable sampled from a standard normal distribution, and $\odot$ denotes element-wise multiplication. This formulation allows gradients to be propagated through $\mu_\phi(x)$ and $\Sigma_\phi(x)$.
+where $\epsilon$ is an auxiliary random variable sampled from a standard normal distribution, and $\odot$ denotes element-wise multiplication. We train VAEs by maximizing the ELBO with respect to the parameters $\theta$ and $\phi$ using stochastic gradient descent.
 
-Finally, we train VAEs by maximizing the ELBO with respect to the parameters $\theta$ and $\phi$ using stochastic gradient descent. The optimization process balances reconstruction accuracy with latent space regularization.
-
-\subsubsection{Advantages of Variational Autoencoders}
-The primary reasons for using VAEs are a realistic generation of synthetic samples, an increase in dataset diversity, a regularization and control of variability, and an improvement in the generalization of the segmentation model. When we consider specific reasons related to the nature of seismic data and the purpose of sample generation for data augmentation, VAEs enable the generation of synthetic images that preserve the structural characteristics of real seismic data, thereby enhancing the training and performance of segmentation models~\cite{Henriques2021,Wang2021,Anjom2024}.
-
-\subsubsection{Generative Adversarial Networks (GANs) Comparison}
-
-\begin{enumerate}
-    \item \textbf{Control over Data Variability}:
-    \begin{itemize}
-        \item It is essential that the generated images preserve the structural patterns of salt bodies. VAEs ensure that synthetic images fall within the expected distribution of real seismic images. GANs, on the other hand, are more prone to generating images with high variability and may occasionally create unrealistic or inconsistent samples~\cite{Zhou2018}.
-    \end{itemize}
-    \item \textbf{Regularization and Smoothness in Image Generation}:
-    \begin{itemize}
-        \item VAEs impose a probabilistic structure on the latent space, resulting in smoother transitions between different samples and generating images that maintain coherent structural characteristics. GANs, in turn, can suffer from mode collapse~\cite{Zhou2018}, where they generate only a limited subset of possible data variations, reducing the diversity of the augmented dataset.
-    \end{itemize}
-    \item \textbf{Training Stability}:
-    \begin{itemize}
-        \item GANs require a balance between the generator and discriminator, which can make training unstable and more challenging to converge to a distribution that well represents the seismic data~\cite{Zhou2018}.
-    \end{itemize}
-\end{enumerate}
-
-Although GANs are known for generating high-quality images, we chose VAEs in this work due to their more refined control over data variability, training stability, and preservation of the latent seismic data distribution.
-
-\subsubsection{Disadvantages of Diffusion Models}
-Conversely, diffusion models present practical and conceptual disadvantages~\cite{Zhou2024}:
-\begin{enumerate}
-    \item \textbf{Higher Computational Cost}:
-    \begin{itemize}
-        \item Diffusion models require many sampling steps to generate images, typically hundreds or thousands of denoising steps~\cite{Zhou2024}. This makes them more computationally expensive than VAEs, which generate samples in a single pass through the model.
-        \item In seismic applications, where there is a need to generate a large number of samples for data augmentation, the efficiency of VAEs can be a significant advantage. 
-    \end{itemize}
-    \item \textbf{Need for Large Volume of Training Data}:
-    \begin{itemize}
-        \item Diffusion models often require large training datasets to capture high-quality distributions~\cite{Zhou2024}. Since labeled seismic images can be limited, VAEs may be more effective in learning useful representations even with a smaller number of samples.
-    \end{itemize}
-\end{enumerate}
-
-Therefore, targeting efficiency and ease of training, VAEs have simpler and more stable training, as they do not rely on an iterative refinement process like diffusion models. This can be a decisive factor when there are time and computational resource constraints.
+We chose VAEs for this work due to their realistic generation of synthetic samples, control over data variability, and training stability. VAEs ensure that synthetic images fall within the expected distribution of real seismic images and enable the generation of synthetic images that preserve the structural characteristics of real seismic data~\cite{Henriques2021,Wang2021,Anjom2024}. Compared to GANs, VAEs offer more refined control and stable training without mode collapse issues. Compared to diffusion models, VAEs are computationally efficient, generating samples in a single pass, which is crucial for seismic applications requiring large-scale data augmentation~\cite{Zhou2024}.
 
 \subsection{Context-oriented Texture Synthesis}
 
@@ -244,14 +152,14 @@ We base the process of seismic image synthesis on the context masks generated by
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre4.png}
+    \includegraphics[width=\columnwidth]{images/terre4.png}
     \caption{The Green lines at original image identify border zones and angles to orient the patch selection for patch database construction process.}
     \label{fig:line1}
 \end{figure}
 
 \begin{figure}[!t]
         \centering
-        \includegraphics[width=2.5in]{images/terre5.jpg}
+        \includegraphics[width=\columnwidth]{images/terre5.jpg}
         \caption{The Construction of new boundaries in generated images uses texture synthesis over selected samples from patch database.}
         \label{fig:edge2}
 \end{figure}    
@@ -260,14 +168,14 @@ To synthesize the salt zones, we use the corresponding source image region as a 
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre6.png}
+    \includegraphics[width=\columnwidth]{images/terre6.png}
     \caption{Real seismic saline images divided by context zones as input to the texture synthesis process.}
     \label{fig:source1}
 \end{figure}
 
-\subsection{Complete Synthesis Pipeline}
+\subsection{Complete Synthesis Methodology}
 
-The complete synthesis pipeline integrates both the VAE-based context generation and the context-oriented texture synthesis. The algorithm processes all zones, one by one, to complete the seismic image synthesis process using their corresponding zone samples in the input data. The pipeline can be summarized as follows: (1) the VAE generates a new salt body mask defining the geometric structure, (2) edge detection identifies boundary zones between salt and sediment, (3) the texture synthesis algorithm fills each zone (edges, salt, and sediment) with appropriate textures from the training database, and (4) the final synthetic seismic image is assembled by combining all synthesized zones. This systematic approach, detailed in Algorithm~\ref{alg:synthesis}, ensures that the generated images maintain both structural consistency and textural realism.
+The complete synthesis process integrates both the VAE-based context generation and the context-oriented texture synthesis. The algorithm processes all zones, one by one, to complete the seismic image synthesis process using their corresponding zone samples in the input data. The methodology can be summarized as follows: (1) the VAE generates a new salt body mask defining the geometric structure, (2) edge detection identifies boundary zones between salt and sediment, (3) the texture synthesis algorithm fills each zone (edges, salt, and sediment) with appropriate textures from the training database, and (4) the final synthetic seismic image is assembled by combining all synthesized zones. This systematic approach, detailed in Algorithm~\ref{alg:synthesis}, ensures that the generated images maintain both structural consistency and textural realism.
 
 \begin{algorithm}[H]
 \caption{Context-Oriented Seismic Image Synthesis}
@@ -324,7 +232,7 @@ We obtained the salt body dataset from the TGS Salt Identification Challenge, a 
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre7.png}
+    \includegraphics[width=\columnwidth]{images/terre7.png}
     \caption{Comparison between real sample, geoscience specialist selection over saline area and ground truth (saline mask)}
     \label{fig:expert1}
 \end{figure}
@@ -346,15 +254,11 @@ The F1 score is a widely used measure for evaluating binary classification model
     \text{Recall} = \frac{TP}{TP + FN}
     \end{equation}
 
-
     \item \textbf{F1 Score:} is the harmonic mean of precision and recall, providing a single measure that considers both. 
-
-\end{itemize}
     \begin{equation}
     \text{F1 Score} = 2 \times \frac{\text{Precision} \times \text{Recall}}{\text{Precision} + \text{Recall}}
     \end{equation}
-    
- The F1 score is particularly valuable in classification situations where the positive class is rare. It helps to understand the trade-off between false positives and false negatives. In several practical applications, the F1 score provides a balanced measure that is less susceptible to class distribution bias.
+\end{itemize}
 
 We use the precision, recall, and F1-score measures to evaluate the salt bodies masks generated by the experts, and we can compute them using the confusion matrix derived from these expert-generated masks. To evaluate the quality of the synthesized samples, we evaluate the overlap between the experts' selections of pixels corresponding to the salt bodies in synthetic images and synthetic images masks, as Fig.~\ref{fig:expert1} shows.
 
@@ -364,7 +268,7 @@ Regarding quantitative comparison, following the methodology of Ferreira \emph{e
 
 \begin{figure}[!t]
 	\centering
-	\includegraphics[width=2.5in]{images/terre8}
+	\includegraphics[width=\columnwidth]{images/terre8}
 	\caption{Image Sketches based on Original Seismic Templates}
 	\label{fig:sketches}
 \end{figure}
@@ -378,21 +282,12 @@ The MSE defines a pixel-to-pixel distance between two images. We calculate it as
 
 where $n$ is the total number of pixels, $y_i$ is the $i$-th pixel value in the original image, and $\hat{y}_i$ is the corresponding pixel value in the synthetic image.
 
-The SSIM is a measure that measures the perceptual similarity between two images $x$ and $y$ by incorporating texture information, such as variances and covariances. It is widely used in computer vision and image processing to assess the quality of image reconstructions, compressions, or transmissions. It evaluates luminance (brightness), contrast, and structural attributes as local patterns and shapes. Since SSIM values are defined in the range $[-1, 1]$, the common transformation (2) represents it as a distance to facilitate comparison, and from now on, it is called DSSIM:
+The SSIM is a measure that measures the perceptual similarity between two images $x$ and $y$ by incorporating texture information, such as variances and covariances. It is widely used in computer vision and image processing to assess the quality of image reconstructions, compressions, or transmissions. It evaluates luminance (brightness), contrast, and structural attributes as local patterns and shapes. Since SSIM values are defined in the range $[-1, 1]$, the common transformation represents it as a distance to facilitate comparison, and from now on, it is called DSSIM:
 
 \begin{equation}
 \label{eq:mse2}
 \text{DSSIM}(x, y) = \frac{1 - \text{SSIM}(x, y)}{2}
 \end{equation}
-
-The interpretation of DSSIM values as a distance between 0 and 1 is as follows: 
-
-\begin{itemize}
-    \item DSSIM = 0: the images are identical
-    \item DSSIM from 0.005 to 0.10: high similarity
-    \item DSSIM > 0.25: low perceptual similarity
-    \item DSSIM from 0.5 to 1: very different
-\end{itemize}
 
 The LBP is a more robust texture attribute successfully applied in medical images and geosciences \cite{Vatamanu2013,BrittoMattos2017}. The LBP calculation here uses four neighbors, distance 1, and a 64-pixel tile size. The calculation produces a histogram for each image, representing the frequency of local binary patterns. Finally, we compute the Euclidean Distance between the histograms. Therefore, the smaller the distance, the more similar the textures of the two images are. Otherwise, larger histogram distances represent different patterns.
 
@@ -405,7 +300,7 @@ The LBP is a more robust texture attribute successfully applied in medical image
 
 \begin{figure}[!t]
     \centering
-    \includegraphics[width=2.5in]{images/terre10.png}
+    \includegraphics[width=\columnwidth]{images/terre10.png}
     \caption{Quantitative analysis demonstration: Sample measurement between ground truth and expert analysis: Precision: 0.88 ; Recall: 0.87 ; F1-score: 0.87.}
     \label{fig:expert2}
 \end{figure}
@@ -466,59 +361,17 @@ Based on the three measures, Group 3 consistently demonstrates the best overall 
 
 \subsection{Comparison with State-of-the-Art Method}
 
-To provide a quantitative comparison, we evaluated our proposed method against the sketch-based approach of Ferreira \emph{et al.}~\cite{Ferreira2020}, referencing our results in Table~\ref{tab:metricsSummary} and theirs in Table I from the original study. Both methodologies measure the similarity between synthetic and original seismic images using three key measures: Mean Squared Error (MSE), Structural Similarity Dissimilarity (DSSIM), and Euclidean Distance based on Local Binary Patterns (LBP Distance). For these measures, lower values signify better performance.
+To provide a quantitative comparison, we evaluated our proposed method against the sketch-based approach of Ferreira \emph{et al.}~\cite{Ferreira2020}. Both methodologies measure the similarity between synthetic and original seismic images using three key measures: Mean Squared Error (MSE), Structural Similarity Dissimilarity (DSSIM), and Euclidean Distance based on Local Binary Patterns (LBP Distance). For these measures, lower values signify better performance.
 
-The baseline method proposed by Ferreira \emph{et al.}~\cite{Ferreira2020} employs a Generative Adversarial Network (GAN) architecture to synthesize seismic images from user-provided sketches. Their approach consists of two main stages:
+The baseline method employs a Generative Adversarial Network (GAN) architecture to synthesize seismic images from user-provided sketches, which are hand-drawn or computer-generated representations of desired geological structures. The authors evaluated five different sketch types (A through E), varying in complexity from basic contours to comprehensive sketches combining structural and textural information. Their conditional GAN architecture, based on the pix2pix framework, trains a generator to map sketches to realistic seismic images while a discriminator evaluates realism and alignment. The GAN-based approach offers flexibility through user-defined sketches but requires manual intervention. In contrast, our VAE-based method with context-oriented texture synthesis operates autonomously, generating both structural masks and corresponding seismic textures without manual sketch creation.
 
-\subsubsection{Sketch Generation}
-The method begins with hand-drawn or computer-generated sketches that represent the desired geological structures in the target seismic image. These sketches serve as conditional inputs that guide the image generation process. The authors evaluated five different sketch types (A through E), varying in complexity and level of detail:
-\begin{itemize}
-    \item \textbf{Type A}: Basic contour sketches showing only the main boundaries
-    \item \textbf{Type B}: Enhanced contours with additional structural details
-    \item \textbf{Type C}: Sketches incorporating intensity gradients
-    \item \textbf{Type D}: Detailed sketches with textural hints
-    \item \textbf{Type E}: Comprehensive sketches combining structural and textural information
-\end{itemize}
+The referenced work found that sketch types D and E produced the best results. In our work, Group 3 achieved the most consistent and superior performance. Comparing the median values, which offer a robust measure of typical performance: our context-oriented approach yielded a median MSE of 542.87, approximately 8.7 times lower than the sketch-based method's 4712.1, demonstrating substantial improvement in pixel-wise correspondence. For DSSIM, our Group 2 achieved 0.2424 compared to the baseline's 0.39, significantly better performance in structural similarity. For LBP Distance, our best result was 0.0800 (Group 3) versus the baseline's 0.17, indicating substantially higher texture fidelity—less than half the baseline distance.
 
-\subsubsection{GAN-Based Image Synthesis}
-The core of their method employs a conditional GAN (cGAN) architecture based on the pix2pix framework. The generator network takes the sketch as input and learns to produce realistic seismic images that match the sketch's structural layout. The discriminator network evaluates whether the generated images are realistic and properly aligned with the input sketches. The training process involves:
-\begin{enumerate}
-    \item Training the generator to map sketches to realistic seismic images
-    \item Training the discriminator to distinguish between real and synthetic seismic images
-    \item Optimizing both networks through adversarial training until convergence
-\end{enumerate}
-
-The GAN-based approach offers flexibility in controlling the output through user-defined sketches, but requires manual intervention to create appropriate sketch inputs. In contrast, our proposed VAE-based method with context-oriented texture synthesis operates autonomously, generating both the structural masks and the corresponding seismic textures without requiring manual sketch creation.
-
-\subsubsection{Comparative Analysis}
-
-The referenced work assessed five sketch types (A--E) and found that types D and E produced the best results. In our work, we analyzed four distinct groups, with Group 3 achieving the most consistent and superior performance. The subsequent subsections present a detailed comparison based on the median values, which offer a robust measure of each method's typical performance.
-
-\subsubsection{Mean Squared Error (MSE)}
-
-The Mean Squared Error (MSE) measures the pixel-wise distance between two images, with lower values indicating a closer match in intensity. While the sketch-based method achieved a median MSE of 4712.1 with their best-performing sketch type, our context-oriented approach yielded a median MSE of 542.87. This result is approximately 8.7 times lower, demonstrating a substantial improvement in the pixel-wise correspondence between the synthetic and original images.
-
-\subsubsection{Structural Similarity Distance (DSSIM)}
-
-The DSSIM measure, derived from SSIM as shown in (2), transforms a structural similarity measure into a dissimilarity measure. In this context, values closer to 0 indicate higher structural similarity between the images.
-
-In the comparative study, the best median DSSIM achieved was 0.39 (with Sketch Type D). Our method surpassed this, with Group 2 achieving a median DSSIM of 0.2424. This result is significantly better, as a DSSIM value above 0.25 can be interpreted as "low perceptual similarity." While the baseline result falls into this range, our Group 2 median is just below this threshold. Furthermore, Group 2 was not only the top performer in structural quality but also the most consistent, showing the smallest Interquartile Range (IQR) of 0.0080.
-
-\subsubsection{LBP Distance}
-
-LBP Distance measures texture similarity by calculating the Euclidean distance between Local Binary Pattern (LBP) feature vectors. Lower values signify a closer match in textural features.
-
-The baseline work reported a lowest median LBP Distance of 0.17 (Sketch Type D). In contrast, our proposed method's best result was a median of 0.0800 (Group 3). This value is less than half of the baseline, indicating that our method generated textures with substantially higher fidelity to the original images. Group 3 also demonstrated the most consistent texture feature quality.
-
-\subsubsection{Discussion}
-
-Overall, our context-oriented synthesis approach demonstrates superior quantitative performance across all three measures when compared to the sketch-based method. The improvement is most pronounced in the MSE and LBP distance measures, where our method achieves significantly lower median values, indicating notable gains in pixel-level accuracy and texture fidelity.
-
-It is important to note that quantitative measures may not always align with qualitative human assessment. For instance, the baseline study observed that while their Sketch Type D had the best quantitative scores for DSSIM and LBP Distance, their Sketch Type E produced more visually realistic images. In our work, we supplemented our quantitative findings with a detailed qualitative analysis by domain experts. They concluded that the synthetic images were "virtually indistinguishable" from real ones, a finding supported by an F1-score difference of less than 2\%.
+Overall, our context-oriented synthesis approach demonstrates superior quantitative performance across all three measures. The improvement is most pronounced in MSE and LBP distance measures, indicating notable gains in pixel-level accuracy and texture fidelity. It is important to note that quantitative measures may not always align with qualitative human assessment. In our work, we supplemented quantitative findings with detailed qualitative analysis by domain experts, who concluded that synthetic images were "virtually indistinguishable" from real ones, supported by an F1-score difference of less than 2\%.
 
 \begin{figure}[!t]
 	\centering
-	\includegraphics[width=2.5in]{images/terre11}
+	\includegraphics[width=\columnwidth]{images/terre11}
 	\caption{Box plot of DSSIM values for sketches groups}
 	\label{fig:boxplots}
 \end{figure}
@@ -558,43 +411,6 @@ It is important to note that quantitative measures may not always align with qua
 	\end{tabular*}
 \end{table}
 
-\section{Ablation Study}
-\label{sec:ablation}
-
-\IEEEPARstart{T}{o} assess the contribution of each component of our proposed methodology, we suggest a series of ablation studies. We design these experiments to isolate the impact of the VAE-based context generation and the context-oriented texture synthesis on the final quality of the synthetic images.
-
-\subsection{Impact of Context-Oriented Synthesis}
-
-A key innovation of our method is the division of the synthesis process into three distinct zones: salt, conventional rock, and their boundary. To evaluate the importance of this separation, we propose an experiment where this context-oriented approach is removed.
-
-\begin{itemize}
-    \item \textbf{Experiment}: A single, nonparametric texture synthesis model would be used to generate the entire image, guided only by the binary salt/non-salt mask produced by the VAE. This model would not differentiate between the interior of the salt dome, the surrounding rock, and the crucial boundary region.
-    \item \textbf{Hypothesis}: We expect a significant degradation in image quality. The model would likely struggle to reproduce the sharp, geologically complex interfaces between salt and sediment, resulting in blurred or unrealistic boundaries.
-    \item \textbf{Evaluation}: The results would be compared against our full method using the same quantitative measures (MSE, DSSIM, LBP Distance) and qualitative expert analysis. A poorer performance would validate the necessity of our context-oriented approach.
-\end{itemize}
-
-\subsection{Contribution of the VAE for Mask Generation}
-
-Our method relies on a VAE to generate realistic and diverse salt body geometries. An ablation study could quantify the benefit of this component compared to simpler alternatives.
-
-\begin{itemize}
-    \item \textbf{Experiment}: Replace the VAE with a more basic mask generation technique. For instance, new masks could be created by applying simple geometric transformations (\emph{e.g.}, rotation, scaling, elastic deformation) to the existing ground-truth masks from the training set.
-    \item \textbf{Hypothesis}: While simpler, this approach would likely yield a less diverse and geologically plausible set of masks. We hypothesize that the VAE's ability to learn a rich latent distribution of salt geometries is crucial for generating high-quality and varied synthetic samples.
-    \item \textbf{Evaluation}: The quality of the final synthetic images generated using these simpler masks would be assessed. A lower score in expert evaluations and quantitative measures would underscore the VAE's contribution to the realism and diversity of the augmented dataset.
-\end{itemize}
-
-\subsection{Relevance of Boundary-Specific Synthesis}
-
-The proposed method gives special treatment to the boundary zone, using patch selection oriented by local angles to construct the interface. The importance of this specific step can be evaluated as follows:
-
-\begin{itemize}
-    \item \textbf{Experiment}: We would disable the angle-aware patch selection for the boundary zone. We would synthesize the boundary using the same standard nonparametric texture synthesis applied to the salt and rock interiors, without considering the local orientation of the interface.
-    \item \textbf{Hypothesis}: We predict that this change would lead to less coherent and realistic boundaries. We would lose the fine-grained textural details that align with the curve of the salt dome, resulting in visible artifacts and a less convincing transition between the geological layers.
-    \item \textbf{Evaluation}: A direct comparison of the boundary regions between this ablated version and the full model, both qualitatively by experts and quantitatively (if a suitable measure for boundary coherence is defined), would highlight the value of this specialized synthesis step.
-\end{itemize}
-
-These proposed studies would systematically validate our design choices and provide a deeper understanding of why the proposed context-oriented approach is effective for synthesizing high-fidelity seismic images.
-
 \section{Concluding Remarks and Future Directions}
 \label{sec:conclusion}
 
@@ -606,21 +422,13 @@ The significance of this work extends beyond technical measures. In the petroleu
 
 \subsection{Applications}
 
-The proposed methodology enables several important applications in the geoscience domain. The synthetic samples can augment limited real datasets to improve the robustness and generalization of deep learning models for salt body segmentation, such as U-Net and ResNet architectures, particularly where obtaining additional labeled data is impractical. This synthetic data can also serve as a pre-training corpus for transfer learning, allowing models trained on one geological basin to adapt more effectively to different regions with limited labeled samples.
-
-Furthermore, the VAE's ability to interpolate in latent space enables the generation of salt geometries that are underrepresented in training datasets, helping to address class imbalance and improve model performance on edge cases. Beyond model training, these high-quality synthetic seismic images can support educational programs for geoscience professionals, providing diverse examples for teaching seismic interpretation and salt body identification skills. Finally, by generating multiple plausible interpretations of ambiguous seismic regions, the method can support uncertainty analysis in exploration decision-making processes.
+The proposed methodology enables several important applications in the geoscience domain. The synthetic samples can augment limited real datasets to improve the robustness and generalization of deep learning models for salt body segmentation, such as U-Net and ResNet architectures, particularly where obtaining additional labeled data is impractical. This synthetic data can also serve as a pre-training corpus for transfer learning, allowing models trained on one geological basin to adapt more effectively to different regions with limited labeled samples. Furthermore, the VAE's ability to interpolate in latent space enables the generation of salt geometries that are underrepresented in training datasets, helping to address class imbalance and improve model performance on edge cases. Beyond model training, these high-quality synthetic seismic images can support educational programs for geoscience professionals, providing diverse examples for teaching seismic interpretation and salt body identification skills.
 
 \subsection{Future Research Directions}
 
-While this work demonstrates promising results on the TGS Salt Identification Challenge dataset, several avenues for future research merit exploration:
+While this work demonstrates promising results on the TGS Salt Identification Challenge dataset, several avenues for future research merit exploration: \textbf{(1) Extended Geological Structures}---adapting the methodology to synthesize other complex geological features such as faults, channels, and stratigraphic layers; \textbf{(2) Multi-scale Synthesis}---developing hierarchical approaches that can generate seismic volumes at multiple resolutions; \textbf{(3) Domain Adaptation}---investigating techniques to adapt the synthesis process across different seismic acquisition parameters, geological basins, and imaging conditions; \textbf{(4) Conditional Generation}---incorporating additional conditioning variables such as depth, geological age, or depositional environment; \textbf{(5) Downstream Task Evaluation}---conducting systematic studies on how synthetic data augmentation affects the performance of various seismic interpretation tasks; and \textbf{(6) Physics-informed Constraints}---integrating seismic wave propagation physics and rock property constraints into the generation process.
 
-Adapting the methodology to synthesize other complex geological features such as faults, channels, and stratigraphic layers would broaden its applicability across different exploration contexts through \textbf{Extended Geological Structures}. Building upon this foundation, developing hierarchical \textbf{Multi-scale Synthesis} approaches that can generate seismic volumes at multiple resolutions could better capture the multi-scale nature of geological structures and improve computational efficiency.
-
-To enhance the method's generalizability and practical utility, investigating \textbf{Domain Adaptation} techniques to adapt the synthesis process across different seismic acquisition parameters, geological basins, and imaging conditions represents a crucial direction. Furthermore, incorporating additional conditioning variables such as depth, geological age, or depositional environment through \textbf{Conditional Generation} could provide finer control over the synthesis process and generate more geologically consistent samples.
-
-From a practical deployment perspective, conducting systematic studies on how synthetic data augmentation affects the performance of various seismic interpretation tasks through \textbf{Downstream Task Evaluation}---including not only segmentation but also classification, detection, and attribute prediction---would validate the method's broader impact. Additionally, optimizing the computational efficiency of the pipeline to enable \textbf{Real-time Synthesis} during active learning workflows, where models request specific types of synthetic samples to address their current weaknesses, would significantly enhance its practical value.
-
-Looking forward, integrating seismic wave propagation physics and rock property constraints into the generation process through \textbf{Physics-informed Constraints} could further enhance the geological realism and interpretability of synthetic samples, representing a promising direction that bridges data-driven and physics-based approaches.
+Future ablation studies could systematically validate the design choices of our approach. These could include experiments removing the context-oriented approach to assess the importance of zone separation, replacing the VAE with simpler mask generation techniques to quantify its contribution to geometric realism and diversity, and disabling angle-aware patch selection for boundaries to evaluate the relevance of boundary-specific synthesis. Such studies would provide deeper understanding of why the proposed context-oriented approach is effective for synthesizing high-fidelity seismic images.
 
 In conclusion, this work establishes a robust foundation for context-oriented seismic image synthesis, demonstrating that carefully designed generative approaches can produce training data of sufficient quality to support advanced machine learning applications in geoscience. The combination of automated mask generation, zone-specific texture synthesis, and rigorous evaluation provides a template for developing similar methodologies in other domains where labeled data scarcity constrains the application of deep learning techniques.
 
